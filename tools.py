@@ -41,10 +41,13 @@ SCREENING_NOTE = (
 # ---------------------------------------------------------------------------
 # Tool 1: check_eligibility
 # ---------------------------------------------------------------------------
-def check_eligibility(household_size, monthly_income=None, annual_income=None):
+def check_eligibility(household_size, income=None, period=None):
     """Compare a household's income to the OHEP limit for its size (SQL lookup)."""
-    if monthly_income is None and annual_income is None:
-        return {"error": "Need monthly_income or annual_income. Ask the user; do not guess."}
+    if income is None or period is None:
+        return {"error": "Need income and whether it is monthly or annual. Ask the user; do not guess."}
+    period = str(period).strip().lower()
+    if period not in ("monthly", "annual"):
+        return {"error": "period must be 'monthly' or 'annual'."}
 
     try:
         household_size = int(household_size)
@@ -53,8 +56,8 @@ def check_eligibility(household_size, monthly_income=None, annual_income=None):
     if household_size < 1:
         return {"error": "household_size must be 1 or more."}
 
-    converted = monthly_income is None
-    monthly_income = float(annual_income) / 12 if converted else float(monthly_income)
+    converted = period == "annual"
+    monthly_income = float(income) / 12 if converted else float(income)
     if monthly_income < 0:
         return {"error": "Income cannot be negative."}
 
@@ -250,7 +253,8 @@ def prepare_application(programs, household_size):
             "Online at benefits.maryland.gov",
             "By mail or at a local office drop box using form DHS-FIA-9780",
             "By phone at 1-800-332-6347",
-            "In person at a local OHEP office",
+            "In person at a local OHEP office (find yours at "
+            "https://dhs.maryland.gov/office-of-home-energy-programs/local-home-energy-program-office/)",
         ],
         "check_status": "myohepstatus.maryland.gov",
         "reminder": "Energy Ally does not submit applications. The user applies "
@@ -267,18 +271,18 @@ TOOL_SCHEMAS = [
         "name": "check_eligibility",
         "description": (
             "Screens whether a Maryland household is likely income-eligible for "
-            "OHEP energy assistance (MEAP and EUSP). Requires household size and "
-            "either monthly or annual gross income. Only call this when the user "
-            "has given both; never fill in assumed values."
+            "OHEP energy assistance (MEAP and EUSP). Requires household size, gross "
+            "income, and whether that income is monthly or annual. Only call this "
+            "when the user has given all of them; never fill in assumed values."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
-                "household_size": {"type": "integer", "description": "Number of people in the household."},
-                "monthly_income": {"type": "number", "description": "Gross household income for the last month, in dollars."},
-                "annual_income": {"type": "number", "description": "Gross household income per year, in dollars. Use only if monthly income was not given."},
+                "household_size": {"type": "integer", "description": "Number of people in the household, as the user stated it."},
+                "income": {"type": "number", "description": "Gross household income in dollars, exactly as the user stated it."},
+                "period": {"type": "string", "enum": ["monthly", "annual"], "description": "Whether the income the user stated is per month or per year."},
             },
-            "required": ["household_size"],
+            "required": ["household_size", "income", "period"],
         },
     },
     {
@@ -310,8 +314,9 @@ TOOL_SCHEMAS = [
         "name": "prepare_application",
         "description": (
             "Prepares an application checklist and the ways to apply for OHEP "
-            "programs. Only call after the user says they want to apply. Requires "
-            "the user's approval before it runs."
+            "programs. Call it in the same turn the user says they want to apply. "
+            "The app shows the user its own approval prompt before this runs, so "
+            "do not ask for permission in chat."
         ),
         "input_schema": {
             "type": "object",

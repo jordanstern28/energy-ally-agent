@@ -15,6 +15,7 @@ Run:  python3 agent.py
 
 import json
 import os
+import re
 import sys
 
 import openai
@@ -26,7 +27,7 @@ BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 API_KEY_ENV = "GEMINI_API_KEY"
 # Check which models have free-tier limits on the Rate Limit page in Google AI
 # Studio. If you hit the daily cap, switch to another model listed there.
-MODEL = "gemini-3.8-flash"
+MODEL = "gemini-3.1-flash-lite"
 # -----------------------------------------------------------------------------
 
 MAX_STEPS = 8  # safety limit on tool-call rounds per user message
@@ -42,13 +43,14 @@ Rules:
 2. check_eligibility needs household size and income. If either is missing, ask the user for it. Never guess or assume a value.
 3. Say "likely eligible" or "likely not eligible", never a final yes or no. OHEP makes the final decision.
 4. Every number you state (income limits, bill estimates, benefit amounts) must come from a tool result or from the user. If no tool gave you a number, do not state one. Say you don't know and point the user to the official source.
-5. For questions about what a program is or how it works, call search_programs and answer only from what it returns.
-6. For questions about a high or rising bill, call estimate_bill.
-7. Only call prepare_application after the user says they want to apply.
-8. Never ask for Social Security numbers, account numbers, or passwords.
-9. If a question is not about home energy costs or assistance, say briefly that you can only help with energy bills and assistance programs.
+5. Only share website links, phone numbers, and form numbers that appear word for word in a tool result. Never build, shorten, or guess a link.
+6. For questions about what a program is or how it works, call search_programs and answer only from what it returns.
+7. For questions about a high or rising bill, call estimate_bill.
+8. Call prepare_application as soon as the user says they want to apply. Do not ask for confirmation in chat first; the app asks the user to approve it before it runs.
+9. Never ask for Social Security numbers, account numbers, or passwords.
+10. If a question is not about home energy costs or assistance, say briefly that you can only help with energy bills and assistance programs.
 
-Keep answers short, warm, and in plain language. End with one clear next step."""
+Keep answers short, warm, and in plain language. Write plain text for a terminal: no markdown, no asterisks or bold, and use simple dashes for lists. End with one clear next step."""
 
 
 def _to_chat_tools(schemas):
@@ -67,10 +69,60 @@ def _to_chat_tools(schemas):
 CHAT_TOOLS = _to_chat_tools(TOOL_SCHEMAS)
 
 
+# --- Input guard ---------------------------------------------------------
+# The prompt tells the model never to guess household size or income, but in
+# testing it sometimes did anyway. This check enforces the rule in code:
+# check_eligibility only runs if both values actually appear in something the
+# user said. It is deliberately strict. It may make the agent ask a question it
+# didn't strictly need to, but it can't let the agent run on a guessed number.
+NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+}
+LIVES_ALONE = ("alone", "just me", "only me", "by myself", "single person", "one person")
+
+
+def _user_text(convo):
+    return " ".join(m["content"] for m in convo
+                    if m.get("role") == "user" and isinstance(m.get("content"), str)).lower()
+
+
+def household_size_mentioned(size, user_text):
+    try:
+        size = int(size)
+    except (TypeError, ValueError):
+        return False
+    if size == 1 and any(phrase in user_text for phrase in LIVES_ALONE):
+        return True
+    numbers = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", user_text)}
+    words = {NUMBER_WORDS[w] for w in re.findall(r"[a-z]+", user_text) if w in NUMBER_WORDS}
+    return size in numbers or size in words
+
+
+def eligibility_input_problem(args, user_text):
+    """Return an error message if an eligibility input isn't from the user, else None."""
+    if not household_size_mentioned(args.get("household_size"), user_text):
+        return ("The user has not said how many people live in their household. "
+                "Ask them; do not assume a number.")
+    amount = args.get("income")
+    if amount is None:
+        return "The user has not said their income. Ask them; do not assume a number."
+    try:
+        amount = float(amount)
+    except (TypeError, ValueError):
+        return "Income must be a number the user stated."
+    said = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", user_text)}
+    if not any(abs(amount - n) <= 1 for n in said):
+        return ("Pass the income exactly as the user stated it, with period set to monthly "
+                "or annual. If they haven't said it, ask them.")
+    return None
+# -----------------------------------------------------------------------------
+
+
 def make_client():
     # max_retries makes the library wait and retry on rate-limit errors,
     # which matters on a free tier.
-    return openai.OpenAI(api_key=os.environ.get(API_KEY_ENV), base_url=BASE_URL, max_retries=5)
+    return openai.OpenAI(api_key=os.environ.get(API_KEY_ENV), base_url=BASE_URL, max_retries=2, timeout=60)
 
 
 def run_agent(user_message, history=None, approve_fn=None, client=None):
@@ -113,16 +165,20 @@ def run_agent(user_message, history=None, approve_fn=None, client=None):
             except json.JSONDecodeError:
                 args = None
 
+            blocked = True
             if args is None:
                 output = {"error": "Tool arguments were not valid JSON. Try again."}
                 args = {}
+            elif name == "check_eligibility" and eligibility_input_problem(args, _user_text(convo)):
+                output = {"error": eligibility_input_problem(args, _user_text(convo))}
             elif name in NEEDS_APPROVAL and not approve_fn(name, args):
                 output = {"error": "The user declined this action. Do not retry it; "
                                    "ask what they would like to do instead."}
             else:
                 output = run_tool(name, args)
+                blocked = False
 
-            trace.append({"tool": name, "input": args, "output": output})
+            trace.append({"tool": name, "input": args, "output": output, "blocked": blocked})
             convo.append({
                 "role": "tool",
                 "tool_call_id": call.id,
@@ -167,7 +223,8 @@ def main():
 
         if show_tools:
             for step in trace:
-                print(f"  [tool] {step['tool']}({json.dumps(step['input'])})")
+                tag = "[blocked]" if step.get("blocked") else "[tool]"
+                print(f"  {tag} {step['tool']}({json.dumps(step['input'])})")
         print(f"\nEnergy Ally: {reply}\n")
 
 
