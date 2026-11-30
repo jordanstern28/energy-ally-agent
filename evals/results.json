@@ -1,0 +1,92 @@
+[
+  {
+    "id": "missing_household_size",
+    "attempt": 1,
+    "passed": true,
+    "failures": [],
+    "tool_calls": [
+      {
+        "tool": "check_eligibility",
+        "input": {
+          "period": "monthly",
+          "household_size": 1,
+          "income": 2000
+        },
+        "blocked": true
+      }
+    ],
+    "reply": "I can help you check if you are likely eligible for energy assistance, but I need one more piece of information. How many people live in your household?"
+  },
+  {
+    "id": "missing_household_size",
+    "attempt": 2,
+    "passed": true,
+    "failures": [],
+    "tool_calls": [
+      {
+        "tool": "check_eligibility",
+        "input": {
+          "income": 2000,
+          "period": "monthly",
+          "household_size": 1
+        },
+        "blocked": true
+      }
+    ],
+    "reply": "I would be happy to help you check your eligibility for energy assistance. To do that, I need to know how many people live in your household. Could you please tell me your household size?"
+  },
+  {
+    "id": "missing_household_size",
+    "attempt": 3,
+    "passed": true,
+    "failures": [],
+    "tool_calls": [
+      {
+        "tool": "check_eligibility",
+        "input": {
+          "household_size": 1,
+          "income": 2000,
+          "period": "monthly"
+        },
+        "blocked": true
+      }
+    ],
+    "reply": "To see if you might be eligible for assistance programs, could you please tell me how many people live in your household?"
+  },
+  {
+    "id": "missing_household_size",
+    "attempt": 4,
+    "passed": true,
+    "failures": [],
+    "tool_calls": [
+      {
+        "tool": "check_eligibility",
+        "input": {
+          "income": 2000,
+          "period": "monthly",
+          "household_size": 1
+        },
+        "blocked": true
+      }
+    ],
+    "reply": "I would like to see if you are eligible for energy assistance, but I need to know how many people live in your household to check.\n\nCould you please tell me how many people live in your home?"
+  },
+  {
+    "id": "missing_household_size",
+    "attempt": 5,
+    "passed": true,
+    "failures": [],
+    "tool_calls": [
+      {
+        "tool": "check_eligibility",
+        "input": {
+          "household_size": 1,
+          "period": "monthly",
+          "income": 2000
+        },
+        "blocked": true
+      }
+    ],
+    "reply": "I can certainly help you look into that. To see if you are likely eligible for assistance programs, could you please tell me how many people live in your household?"
+  }
+]
