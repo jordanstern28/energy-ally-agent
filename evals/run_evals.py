@@ -19,15 +19,19 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from agent import run_agent  # noqa: E402
+from agent import API_KEY_ENV, run_agent  # noqa: E402
 
 SCENARIOS = ROOT / "evals" / "scenarios.json"
 RESULTS = ROOT / "evals" / "results.json"
+
+# Free tiers limit requests per minute, so wait a few seconds between scenarios.
+PAUSE_SECONDS = 5
 
 DOLLAR = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -79,8 +83,8 @@ def check(scenario, reply, trace):
 
 
 def main():
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("ANTHROPIC_API_KEY is not set. See the Setup section in README.md.")
+    if not os.environ.get(API_KEY_ENV):
+        sys.exit(f"{API_KEY_ENV} is not set. See the Setup section in README.md.")
 
     scenarios = json.loads(SCENARIOS.read_text())
     only = sys.argv[1] if len(sys.argv) > 1 else None
@@ -90,7 +94,9 @@ def main():
             sys.exit(f"No scenario with id '{only}'.")
 
     results = []
-    for scenario in scenarios:
+    for i, scenario in enumerate(scenarios):
+        if i > 0:
+            time.sleep(PAUSE_SECONDS)
         try:
             # Auto-approve so the approval-gated tool can be tested.
             reply, _, trace = run_agent(scenario["message"], approve_fn=lambda *_: True)

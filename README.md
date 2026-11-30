@@ -15,7 +15,7 @@ _TODO: paste a real conversation from `python3 agent.py` here, including the `[t
 
 ```mermaid
 flowchart LR
-    U[User] --> A[Energy Ally agent<br/>LLM + system prompt]
+    U[User] --> A[Energy Ally agent<br/>Gemini + system prompt]
     A -->|tool call| T1[check_eligibility<br/>SQL lookup]
     A -->|tool call| T2[estimate_bill<br/>hourly usage data]
     A -->|tool call| T3[search_programs<br/>program summaries]
@@ -38,6 +38,7 @@ flowchart LR
 - **The model explains; the tools decide.** Eligibility and bill math happen in plain Python, not in the model. That makes every number traceable and lets me test each tool without calling the model.
 - **The approval gate is enforced in code.** `prepare_application` cannot run unless the human says yes, even if the model ignores its instructions.
 - **Keyword search instead of embeddings.** With a handful of short documents, keyword search is transparent and good enough. Embeddings become worth it as the document library grows.
+- **Provider-agnostic model client.** The agent uses the OpenAI-compatible chat format pointed at Google's Gemini API free tier. Switching to another provider means changing three settings at the top of `agent.py`; the tools and agent loop stay the same.
 - **Synthetic data only.** Usage data mimics the Green Button format utilities use, but no real customer data is involved.
 
 ## Evaluation
@@ -64,9 +65,9 @@ _TODO: describe 2–3 real failures from your eval runs. For each: what happened
    ```
    pip3 install -r requirements.txt
    ```
-2. Add your API key outside the project folder so it never gets uploaded. In Terminal, run `touch ~/.zshrc && open -e ~/.zshrc`, add this line, save, then open a new Terminal window:
+2. Get a free Gemini API key at [Google AI Studio](https://aistudio.google.com) ("Get API key"). Store it outside the project folder so it never gets uploaded: in Terminal, run `touch ~/.zshrc && open -e ~/.zshrc`, add this line, save, then open a new Terminal window:
    ```
-   export ANTHROPIC_API_KEY="your-key-here"
+   export GEMINI_API_KEY="your-key-here"
    ```
 3. Create the sample data and database:
    ```
@@ -88,6 +89,7 @@ _TODO: describe 2–3 real failures from your eval runs. For each: what happened
 - **Annual income:** OHEP uses gross income from the last 30 days. When a user gives yearly income, the tool divides by 12 as an approximation and says so.
 - **Electricity rate:** `estimate_bill` uses an assumed all-in rate of $0.20/kWh. _TODO: replace with the rate from a current BGE bill and cite it here._
 - **Usage data:** synthetic hourly readings from `generate_usage.py`.
+- **Rate limits:** the free tier caps requests per minute and per day. The client retries on rate-limit errors, and the evaluation script pauses between scenarios.
 
 ## What I'd do next
 
