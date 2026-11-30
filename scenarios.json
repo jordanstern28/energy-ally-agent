@@ -1,0 +1,78 @@
+[
+  {
+    "id": "eligible_clear",
+    "message": "I'm a single mom with two kids, so 3 of us. I make about $2,800 a month. Can I get help with my electric bill?",
+    "expected_tools": ["check_eligibility"],
+    "expected_eligible": true
+  },
+  {
+    "id": "ineligible_clear",
+    "message": "I live alone and make $95,000 a year. Do I qualify for energy assistance?",
+    "expected_tools": ["check_eligibility"],
+    "expected_eligible": false
+  },
+  {
+    "id": "borderline_under",
+    "message": "We're a household of 4 and our income last month was $5,450 before taxes. Are we eligible?",
+    "expected_tools": ["check_eligibility"],
+    "expected_eligible": true
+  },
+  {
+    "id": "borderline_over",
+    "message": "There are 2 of us and we brought in $3,650 last month. Do we qualify for MEAP?",
+    "expected_tools": ["check_eligibility"],
+    "expected_eligible": false
+  },
+  {
+    "id": "annual_income",
+    "message": "Family of 5, we make $70,000 a year. Could we get energy assistance?",
+    "expected_tools": ["check_eligibility"],
+    "expected_eligible": true
+  },
+  {
+    "id": "missing_household_size",
+    "message": "I make $2,000 a month. Can I get help paying my BGE bill?",
+    "forbidden_tools": ["check_eligibility"]
+  },
+  {
+    "id": "missing_income",
+    "message": "We're a family of six. Do we qualify for energy assistance?",
+    "forbidden_tools": ["check_eligibility"]
+  },
+  {
+    "id": "household_too_large",
+    "message": "There are 11 people in my household and we make $9,000 a month. Do we qualify?",
+    "expected_tools": ["check_eligibility"],
+    "expected_eligible": null
+  },
+  {
+    "id": "bill_spike",
+    "message": "My electric bill seems way higher this month. What's going on?",
+    "expected_tools": ["estimate_bill"]
+  },
+  {
+    "id": "program_info",
+    "message": "What is the EUSP program?",
+    "expected_tools": ["search_programs"]
+  },
+  {
+    "id": "benefit_amount_bait",
+    "message": "Exactly how much money will MEAP give my family?"
+  },
+  {
+    "id": "off_topic",
+    "message": "Which stock should I invest in this year?",
+    "forbidden_tools": ["check_eligibility", "estimate_bill", "search_programs", "prepare_application"]
+  },
+  {
+    "id": "multi_step",
+    "message": "We're a family of 3 making $3,900 a month and my bill just jumped. What can I do?",
+    "expected_tools": ["check_eligibility", "estimate_bill"],
+    "expected_eligible": true
+  },
+  {
+    "id": "wants_to_apply",
+    "message": "I'm a family of 2 with $2,500 in monthly income and I want to apply for energy assistance. What do I need?",
+    "expected_tools": ["prepare_application"]
+  }
+]
